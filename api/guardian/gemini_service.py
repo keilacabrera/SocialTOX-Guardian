@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from dotenv import load_dotenv
 from google import genai
 from google.genai import errors
+from google.genai import types
 
 
 # ==========================================
@@ -31,7 +32,12 @@ def obtener_cliente():
             "No se encontró GEMINI_API_KEY en el entorno."
         )
 
-    return genai.Client(api_key=API_KEY)
+    return genai.Client(
+        api_key=API_KEY,
+        http_options=types.HttpOptions(
+            timeout=15000
+        )
+    )
 
 # ==========================================
 # REINTENTOS PARA ERRORES TEMPORALES
@@ -62,17 +68,30 @@ def generar_con_reintentos(cliente, prompt):
             )
 
         except errors.APIError as error:
+            detalle_error = str(error).lower()
 
-            if error.code not in errores_reintentables:
+            cuota_diaria_agotada = (
+                error.code == 429
+                and (
+                    "generate_content_free_tier_requests" in detalle_error
+                    or "requests per day" in detalle_error
+                )
+            )
+
+            if cuota_diaria_agotada:
+                print(
+                    "Se agotó la cuota diaria gratuita de Gemini. "
+                    "No se realizarán más reintentos."
+                )
                 raise
 
-            if intento == max_intentos - 1:
+            if error.code not in errores_reintentables:
                 raise
 
             espera = esperas[intento]
 
             print(
-                f"Gemini devolvió HTTP {error.code}. "
+                f"Gemini devolvió HTTP {error.code}: {str(error)}. "
                 f"Reintento {intento + 1}/{max_intentos - 1} "
                 f"en {espera} segundos."
             )
