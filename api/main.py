@@ -1,8 +1,19 @@
 import os
+import json
+
 from uuid import uuid4
+from pathlib import Path
+from time import perf_counter
+from typing import Literal
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException, Request
+# from fastapi import FastAPI, HTTPException, Request
+from fastapi import (
+    FastAPI,
+    HTTPException,
+    Request,
+    BackgroundTasks
+)
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 from pydantic import BaseModel, Field
@@ -10,12 +21,22 @@ from pydantic import BaseModel, Field
 from src.models.offendes_moderacion import analizar_comentario
 from api.moderation_store import moderation_store
 from api.moderation_service import evaluar_moderacion
-
-import json
-from pathlib import Path
-
-from time import perf_counter
 from api.estadisticas_store import estadisticas_store
+
+from api.guardian.agent import guardian
+from api.guardian.review_store import (
+    guardar_revision,
+    listar_revisiones_pendientes,
+)
+
+from api.guardian.review_service import (
+    resolver_revision_atomica,
+    RevisionNoEncontrada,
+    RevisionNoDisponible,
+)
+from api.guardian.gemini_task import (
+    procesar_analisis_gemini
+)
 
 # ==========================================
 # CONFIGURACIÓN DE RUTAS DEL PROYECTO
@@ -76,6 +97,13 @@ class SolicitudAnalisis(BaseModel):
         description="Comentario que se desea analizar"
     )
 
+class SolicitudResolucionRevision(BaseModel):
+    categoria_final: Literal["NO", "NOE", "OFP", "OFG"] = Field(
+        ...,
+        description="Categoría confirmada por el administrador."
+    )
+    observaciones: str | None = None    
+
 
 # ==========================================
 # FUNCIÓN AUXILIAR PARA SESIONES
@@ -111,48 +139,6 @@ def comprobar_salud():
         "estado": "correcto",
         "servicio": "SocialTOX Backend"
     }
-
-# ==========================================
-# OBTENER ESTADO DE SESIÓN
-# ==========================================
-
-# @app.get("/api/sesion")
-# def obtener_sesion(request: Request):
-
-#     session_id = obtener_session_id(request)
-
-#     infracciones = moderation_store.obtener_infracciones(
-#         session_id
-#     )
-
-#     restriccion = moderation_store.obtener_restriccion(
-#         session_id
-#     )
-
-#     if restriccion is not None:
-
-#         tiempo_restante = max(
-#             0,
-#             int(
-#                 (
-#                     restriccion - datetime.now(timezone.utc)
-#                 ).total_seconds()
-#             )
-#         )
-
-#         if tiempo_restante > 0:
-#             return {
-#                 "estado": "RESTRINGIDO",
-#                 "infracciones": infracciones,
-#                 "tiempo_restante_segundos": tiempo_restante,
-#                 "fecha_fin": restriccion.isoformat()
-#             }
-
-#     return {
-#         "estado": "ACTIVO",
-#         "infracciones": infracciones,
-#         "tiempo_restante_segundos": 0
-#     }
 
 # ==========================================
 # OBTENER ESTADO DE SESIÓN
@@ -205,7 +191,8 @@ def obtener_sesion(request: Request):
 @app.post("/api/analizar")
 def analizar(
     solicitud: SolicitudAnalisis,
-    request: Request
+    request: Request,
+    background_tasks: BackgroundTasks
 ):
 
     comentario = solicitud.comentario.strip()
@@ -253,16 +240,73 @@ def analizar(
 
     inicio_analisis = perf_counter()
 
-    # Analizar el comentario mediante OffendES.
+    # ==========================================
+    # ANALIZAR COMENTARIO MEDIANTE SOCIALTOX
+    # ==========================================
+
     resultado_modelo = analizar_comentario(
         comentario
     )
 
-    # Evaluar la predicción y aplicar la moderación correspondiente.
-    resultado_moderacion = evaluar_moderacion(
-        session_id,
-        resultado_modelo
-    )
+    # ==========================================
+    # EVALUAR PREDICCIÓN MEDIANTE GUARDIAN
+    # ==========================================
+
+    try:
+        decision_guardian = guardian.evaluar_prediccion(
+            resultado_modelo
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "No se pudo validar la predicción generada "
+                "por el modelo. El análisis fue interrumpido."
+            )
+        ) from error
+
+    # ==========================================
+    # DETERMINAR EL TIPO DE MODERACIÓN
+    # ==========================================
+
+    if decision_guardian["requiere_revision"]:
+
+        # Guardar el comentario para revisión humana.
+        revision_id = guardar_revision(
+            resultado_modelo,
+            decision_guardian,
+            session_id=session_id
+        )
+
+        # Programar el análisis complementario de Gemini.
+        background_tasks.add_task(
+            procesar_analisis_gemini,
+            revision_id=revision_id,
+            comentario=comentario,
+            resultado_modelo=resultado_modelo,
+            decision_guardian=decision_guardian
+        )
+
+        # No aplicar sanciones mientras espera
+        # la decisión del administrador.
+        resultado_moderacion = {
+            "estado": "REVISION_PENDIENTE",
+            "mensaje": (
+                "El comentario requiere una revisión "
+                "por parte de un administrador."
+            ),
+            "revision_id": revision_id
+        }
+
+    else:
+
+        # Si la predicción es confiable,
+        # continuar con la moderación habitual.
+        resultado_moderacion = evaluar_moderacion(
+            session_id,
+            resultado_modelo
+        )
 
     # ==========================================
     # REGISTRAR ESTADÍSTICAS EN VIVO
@@ -282,6 +326,7 @@ def analizar(
 
     return {
         **resultado_modelo,
+        "guardian": decision_guardian,
         "moderacion": resultado_moderacion
     }
 
@@ -316,3 +361,53 @@ def obtener_metricas():
 def obtener_estadisticas():
     return estadisticas_store.obtener_resumen()
 
+
+# ==========================================
+# GUARDIAN: LISTAR REVISIONES PENDIENTES
+# ==========================================
+
+@app.get("/api/guardian/revisiones")
+def obtener_revisiones_pendientes():
+
+    revisiones = listar_revisiones_pendientes()
+
+    return {
+        "total": len(revisiones),
+        "revisiones": revisiones
+    }
+
+# ==========================================
+# GUARDIAN: RESOLVER REVISIÓN HUMANA
+# ==========================================
+
+@app.post("/api/guardian/revisiones/{revision_id}/resolver")
+def resolver_revision_humana(
+    revision_id: int,
+    solicitud: SolicitudResolucionRevision
+):
+    try:
+        resultado = resolver_revision_atomica(
+            revision_id=revision_id,
+            categoria_final=solicitud.categoria_final,
+            observaciones=solicitud.observaciones
+        )
+
+        return resultado
+
+    except RevisionNoEncontrada as error:
+        raise HTTPException(
+            status_code=404,
+            detail=str(error)
+        )
+
+    except RevisionNoDisponible as error:
+        raise HTTPException(
+            status_code=409,
+            detail=str(error)
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
