@@ -24,6 +24,7 @@ from api.moderation_service import evaluar_moderacion
 from api.estadisticas_store import estadisticas_store
 
 from api.guardian.agent import guardian
+from api.guardian.chat_service import responder_chat_guardian
 from api.guardian.review_store import (
     guardar_revision,
     listar_revisiones_pendientes,
@@ -104,6 +105,13 @@ class SolicitudResolucionRevision(BaseModel):
     )
     observaciones: str | None = None    
 
+class SolicitudChatGuardian(BaseModel):
+    mensaje: str = Field(
+        min_length=1,
+        max_length=2000,
+        description="Consulta dirigida a SocialTOX Guardian"
+    )
+    contexto: dict | None = None
 
 # ==========================================
 # FUNCIÓN AUXILIAR PARA SESIONES
@@ -410,4 +418,36 @@ def resolver_revision_humana(
         raise HTTPException(
             status_code=400,
             detail=str(error)
+        )
+
+# ==========================================
+# GUARDIAN: CHAT INFORMATIVO
+# ==========================================
+
+@app.post("/api/guardian/chat")
+def consultar_chat_guardian(solicitud: SolicitudChatGuardian):
+
+    try:
+        resultado = responder_chat_guardian(
+            mensaje=solicitud.mensaje,
+            contexto=solicitud.contexto
+        )
+
+        return resultado
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+    except Exception as error:
+        print(f"Error en chat Guardian: {error}")
+
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "SocialTOX Guardian no puede responder en este momento. "
+                "Inténtalo nuevamente más tarde."
+            )
         )
