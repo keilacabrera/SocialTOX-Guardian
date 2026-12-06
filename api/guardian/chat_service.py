@@ -1,12 +1,15 @@
 
 import json
 
+from google.genai import errors
 from api.guardian.gemini_service import (
     obtener_cliente,
     generar_con_reintentos,
     MODEL,
 )
 
+class GeminiChatUnavailable(Exception):
+    """Indica que Gemini no está disponible para responder al chat."""
 
 # ==========================================
 # CONFIGURACIÓN DEL CHAT GUARDIAN
@@ -172,6 +175,46 @@ Si está fuera de alcance:
             "respuesta": resultado["respuesta"].strip(),
             "modelo": MODEL,
         }
+
+    except errors.APIError as error:
+        codigo = error.code
+        detalle = str(error).lower()
+
+        if codigo == 429:
+            if (
+                "generate_content_free_tier_requests" in detalle
+                or "requests per day" in detalle
+            ):
+                mensaje_error = (
+                    "Se alcanzó el límite diario gratuito de consultas "
+                    "de Gemini. Inténtalo nuevamente cuando se restablezca "
+                    "la cuota."
+                )
+            else:
+                mensaje_error = (
+                    "Gemini alcanzó temporalmente su límite de solicitudes. "
+                    "Inténtalo nuevamente más tarde."
+                )
+
+        elif codigo == 503:
+            mensaje_error = (
+                "Gemini está experimentando una alta demanda. "
+                "El servicio de chat no está disponible temporalmente."
+            )
+
+        elif codigo == 504:
+            mensaje_error = (
+                "Gemini tardó demasiado en responder. "
+                "Inténtalo nuevamente más tarde."
+            )
+
+        else:
+            mensaje_error = (
+                "Gemini no pudo completar la consulta. "
+                "El servicio de chat no está disponible temporalmente."
+            )
+
+        raise GeminiChatUnavailable(mensaje_error) from error
 
     finally:
         cliente.close()
