@@ -51,6 +51,12 @@ const {
   cargandoEstadisticas,
   errorEstadisticas,
   actualizadasEstadisticas,
+  revisionesGuardian,
+  cargandoGuardian,
+  errorGuardian,
+  resolviendoGuardianId,
+  cargarRevisionesGuardian,
+  resolverRevisionGuardian,
   categoriasVivo,
   totalVivo,
   conteoCategoriaVivo,
@@ -135,8 +141,14 @@ const titulos = {
         :error="errorEstadisticas"
         :updated="actualizadasEstadisticas"
         :history="historialAnalisis"
+        :revisiones="revisionesGuardian"
+        :loading-guardian="cargandoGuardian"
+        :error-guardian="errorGuardian"
+        :resolving-guardian-id="resolviendoGuardianId"
         @refresh="cargarEstadisticas"
         @analyze="navegar('analizar')"
+        @refresh-guardian="cargarRevisionesGuardian"
+        @resolve-guardian="resolverRevisionGuardian"
       />
       <section v-if="pestanaActiva === 'moderacion'" class="content-card">
         <h2 class="card-heading">Estado de tu sesión</h2>
@@ -294,7 +306,7 @@ const titulos = {
                     class="sample-chip"
                     @click="
                       cargarEjemplo(
-                        'Todos esos inmigrantes deberían ser expulsados del país inmediatamente',
+                        'Solo ustedes malditos malnacidos, no merecen vivir',
                       )
                     "
                   >

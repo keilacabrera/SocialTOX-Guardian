@@ -1296,3 +1296,130 @@ button {
   background: #f0fdfa;
   font-size: 13px;
 }
+
+
+/* ==========================================
+   SOCIALTOX GUARDIAN
+========================================== */
+
+.guardian-section {
+  margin-top: 32px;
+}
+
+.guardian-review {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.guardian-review .section-label {
+  margin-bottom: 0;
+}
+
+.guardian-review .section-label h3 {
+  font-size: 16px;
+  color: var(--text-primary, #18365d);
+}
+
+.guardian-review .sentiment-pill {
+  background: #fff7ed;
+  color: #c2410c;
+}
+
+.guardian-comment {
+  margin: 0;
+  padding: 14px 16px;
+  border-left: 3px solid #2563eb;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #334155;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.guardian-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.guardian-metrics p,
+.guardian-gemini p {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #475569;
+  overflow-wrap: anywhere;
+}
+
+.guardian-gemini {
+  padding: 18px;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  background: #f8fbff;
+}
+
+.guardian-gemini h4,
+.guardian-resolution h4 {
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #18365d;
+}
+
+.guardian-resolution {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-light);
+}
+
+.guardian-resolution label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.guardian-resolution select,
+.guardian-resolution textarea {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  background: white;
+  color: #334155;
+  font: inherit;
+  font-size: 13px;
+}
+
+.guardian-resolution textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.guardian-resolution .btn-primary-analyze {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
+.guardian-resolution .btn-primary-analyze:disabled,
+.guardian-section .btn-choose-file:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+  .guardian-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .guardian-review {
+    padding: 18px;
+  }
+
+  .guardian-section .section-label {
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+}

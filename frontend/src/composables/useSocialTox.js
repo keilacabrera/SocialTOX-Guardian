@@ -179,6 +179,70 @@ export function useSocialTox() {
     }
   }
 
+
+  // --- SOCIALTOX GUARDIAN: REVISIONES HUMANAS ---
+  const revisionesGuardian = ref([])
+  const cargandoGuardian = ref(false)
+  const errorGuardian = ref('')
+  const resolviendoGuardianId = ref(null)
+
+  async function cargarRevisionesGuardian() {
+    if (cargandoGuardian.value) return
+
+    cargandoGuardian.value = true
+    errorGuardian.value = ''
+
+    try {
+      const datos = await solicitarAPI('/guardian/revisiones')
+
+      if (!datos || !Array.isArray(datos.revisiones)) {
+        throw new Error('La API devolvió un formato de revisiones inesperado.')
+      }
+
+      revisionesGuardian.value = datos.revisiones
+    } catch (error) {
+      errorGuardian.value = error.message
+    } finally {
+      cargandoGuardian.value = false
+    }
+  }
+
+  async function resolverRevisionGuardian(
+    revisionId,
+    categoriaFinal,
+    observaciones = '',
+  ) {
+    // Evita envíos duplicados mientras se resuelve una revisión.
+    if (resolviendoGuardianId.value !== null) return
+
+    resolviendoGuardianId.value = revisionId
+    errorGuardian.value = ''
+
+    try {
+      const resultado = await solicitarAPI(
+        `/guardian/revisiones/${revisionId}/resolver`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            categoria_final: categoriaFinal,
+            observaciones,
+          }),
+        },
+      )
+
+      await cargarRevisionesGuardian()
+
+      return resultado
+    } catch (error) {
+      errorGuardian.value = error.message
+      throw error
+    } finally {
+      resolviendoGuardianId.value = null
+    }
+  }
+
+
   // --- PESTAÑA: DATOS ---
   const filtroDatos = ref('TODOS')
   const busquedaDatos = ref('')
@@ -265,8 +329,14 @@ export function useSocialTox() {
     }
     void cargarMetricas()
     void cargarEstadisticas()
+    void cargarRevisionesGuardian()
+
     intervaloEstadisticas = setInterval(() => {
       void cargarEstadisticas()
+
+      if (pestanaActiva.value === 'panel') {
+        void cargarRevisionesGuardian()
+      }
     }, 5000)
   })
   onUnmounted(() => {
@@ -291,6 +361,11 @@ export function useSocialTox() {
     }
     const mod = pred.moderacion
     actualizarRestriccion(mod)
+
+    if (mod.estado === 'REVISION_PENDIENTE') {
+      void cargarRevisionesGuardian()
+    }
+
     const resultado = {
       texto,
       categoria: pred.categoria_predicha,
@@ -547,6 +622,12 @@ export function useSocialTox() {
     cargandoEstadisticas,
     errorEstadisticas,
     actualizadasEstadisticas,
+    revisionesGuardian,
+    cargandoGuardian,
+    errorGuardian,
+    resolviendoGuardianId,
+    cargarRevisionesGuardian,
+    resolverRevisionGuardian,
     categoriasVivo,
     totalVivo,
     conteoCategoriaVivo,

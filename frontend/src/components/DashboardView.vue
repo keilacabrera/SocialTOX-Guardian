@@ -1,8 +1,60 @@
 <script setup>
+import { reactive } from 'vue'
 import StatCard from './StatCard.vue'
 import { CATEGORIAS_INFO } from '../utils/datasetOffendES'
-defineProps({ stats: Object, loading: Boolean, error: String, updated: String, history: Array })
-defineEmits(['refresh', 'analyze'])
+
+defineProps({
+  stats: Object,
+  loading: Boolean,
+  error: String,
+  updated: String,
+  history: Array,
+  revisiones: {
+    type: Array,
+    default: () => [],
+  },
+  loadingGuardian: Boolean,
+  errorGuardian: String,
+
+  resolvingGuardianId: {
+    type: Number,
+    default: null,
+  },
+})
+
+const emit = defineEmits([
+  'refresh',
+  'analyze',
+  'refreshGuardian',
+  'resolveGuardian',
+])
+
+const formulariosRevision = reactive({})
+const categorias = ['NO', 'NOE', 'OFP', 'OFG']
+
+function obtenerFormulario(revisionId) {
+  if (!formulariosRevision[revisionId]) {
+    formulariosRevision[revisionId] = {
+      categoria: '',
+      observaciones: '',
+    }
+  }
+
+  return formulariosRevision[revisionId]
+}
+
+function resolverRevision(revisionId) {
+  const formulario = obtenerFormulario(revisionId)
+
+  if (!formulario.categoria) return
+
+  emit(
+    'resolveGuardian',
+    revisionId,
+    formulario.categoria,
+    formulario.observaciones,
+  )
+}
 </script>
 <template>
   <section>
@@ -123,5 +175,201 @@ defineEmits(['refresh', 'analyze'])
         }}</span>
       </div>
     </article>
+
+        <!-- SOCIALTOX GUARDIAN -->
+    <section class="guardian-section">
+      <div class="section-label">
+        <div>
+          <h2>SocialTOX Guardian</h2>
+          <p class="card-subheading">
+            Revisiones humanas de comentarios que requieren atención.
+          </p>
+        </div>
+
+        <button
+          class="btn-choose-file"
+          :disabled="loadingGuardian"
+          @click="emit('refreshGuardian')"
+        >
+          {{ loadingGuardian ? 'Actualizando…' : 'Actualizar revisiones' }}
+        </button>
+      </div>
+
+      <p v-if="errorGuardian" class="error-banner" role="alert">
+        {{ errorGuardian }}
+      </p>
+
+      <p v-if="!revisiones.length" class="empty-state-card">
+        {{
+          loadingGuardian
+            ? 'Consultando revisiones pendientes…'
+            : 'No hay revisiones humanas pendientes.'
+        }}
+      </p>
+
+      <article
+        v-for="revision in revisiones"
+        :key="revision.id"
+        class="content-card guardian-review"
+      >
+        <div class="section-label">
+          <h3>Revisión #{{ revision.id }}</h3>
+          <span class="sentiment-pill">
+            {{ revision.estado }}
+          </span>
+        </div>
+
+        <p class="card-subheading">Comentario original</p>
+        <blockquote class="guardian-comment">
+          {{ revision.comentario }}
+        </blockquote>
+
+        <div class="guardian-metrics">
+          <p>
+            <strong>Categoría predicha:</strong>
+            {{ revision.categoria_predicha }}
+          </p>
+          <p>
+            <strong>Confianza:</strong>
+            {{ revision.confianza ?? 'No disponible' }}
+          </p>
+          <p>
+            <strong>Margen:</strong>
+            {{ revision.margen ?? 'No disponible' }}
+          </p>
+        </div>
+
+        <div v-if="revision.motivo" class="guardian-reason">
+          <strong>Motivo de revisión:</strong>
+          <p>{{ revision.motivo }}</p>
+        </div>
+
+        <div v-if="revision.probabilidades" class="guardian-probabilities">
+          <h4>Probabilidades del modelo</h4>
+
+          <div
+            v-for="categoria in categorias"
+            :key="categoria"
+            class="guardian-probability"
+          >
+            <div class="guardian-probability-label">
+              <strong>{{ categoria }}</strong>
+              <span>
+                {{
+                  (Number(revision.probabilidades[categoria] ?? 0) * 100).toFixed(1)
+                }}%
+              </span>
+            </div>
+
+            <div class="guardian-probability-track">
+              <div
+                class="guardian-probability-fill"
+                :style="{
+                  width:
+                    Number(revision.probabilidades[categoria] ?? 0) * 100 + '%',
+                }"
+              ></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="guardian-gemini">
+          <h4>Análisis de Gemini</h4>
+
+          <p>
+            <strong>Estado:</strong>
+            {{ revision.estado_analisis_gemini || 'No disponible' }}
+          </p>
+
+          <template
+            v-if="
+              revision.estado_analisis_gemini === 'COMPLETADO' &&
+              revision.analisis_gemini
+            "
+          >
+            <p>
+              <strong>Interpretación:</strong>
+              {{ revision.analisis_gemini.interpretacion }}
+            </p>
+            <p>
+              <strong>Indicios ofensivos:</strong>
+              {{ revision.analisis_gemini.indicios_ofensivos }}
+            </p>
+            <p>
+              <strong>Contexto ambiguo:</strong>
+              {{ revision.analisis_gemini.contexto_ambiguo }}
+            </p>
+            <p>
+              <strong>Categoría sugerida:</strong>
+              {{ revision.analisis_gemini.categoria_sugerida }}
+            </p>
+            <p>
+              <strong>Justificación:</strong>
+              {{ revision.analisis_gemini.justificacion }}
+            </p>
+            <p>
+              <strong>¿Requiere contexto adicional?:</strong>
+              {{ revision.analisis_gemini.requiere_contexto_adicional ? 'Sí' : 'No' }}
+            </p>
+          </template>
+
+          <p v-else-if="revision.estado_analisis_gemini === 'PENDIENTE'">
+            Gemini todavía está analizando este comentario.
+          </p>
+
+          <p v-else-if="revision.estado_analisis_gemini === 'ERROR'">
+            No fue posible completar el análisis de Gemini. La revisión humana sigue disponible.
+          </p>
+
+          <p v-else>
+            No hay análisis de Gemini disponible.
+          </p>
+        </div>
+
+        <div class="guardian-resolution">
+          <h4>Resolución del administrador</h4>
+
+          <label :for="`categoria-${revision.id}`">
+            Categoría definitiva
+          </label>
+
+          <select
+            :id="`categoria-${revision.id}`"
+            v-model="obtenerFormulario(revision.id).categoria"
+          >
+            <option value="" disabled>Selecciona una categoría</option>
+            <option v-for="categoria in categorias" :key="categoria" :value="categoria">
+              {{ categoria }}
+            </option>
+          </select>
+
+          <label :for="`observaciones-${revision.id}`">
+            Observaciones (opcional)
+          </label>
+
+          <textarea
+            :id="`observaciones-${revision.id}`"
+            v-model="obtenerFormulario(revision.id).observaciones"
+            rows="3"
+            placeholder="Explica brevemente tu decisión..."
+          ></textarea>
+
+          <button
+            class="btn-primary-analyze"
+            :disabled="
+              !obtenerFormulario(revision.id).categoria ||
+              resolvingGuardianId !== null
+            "
+            @click="resolverRevision(revision.id)"
+          >
+            {{
+              resolvingGuardianId === revision.id
+                ? 'Resolviendo…'
+                : 'Resolver revisión'
+            }}
+          </button>
+        </div>
+      </article>
+    </section>
   </section>
 </template>
