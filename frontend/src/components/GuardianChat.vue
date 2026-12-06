@@ -81,7 +81,8 @@ async function enviarMensaje() {
       texto: respuesta.respuesta,
     })
   } catch (error) {
-    errorChat.value = error.message || 'No se pudo obtener una respuesta de Guardian.'
+    errorChat.value =
+      error.message || 'SocialTOX Guardian no está disponible temporalmente.'
   } finally {
     enviando.value = false
     await desplazarAlFinal()
