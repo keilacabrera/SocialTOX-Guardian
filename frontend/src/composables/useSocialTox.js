@@ -252,13 +252,13 @@ export function useSocialTox() {
   const filtroHistorial = ref('TODOS')
 
   // Cookies de sesión compartidas entre las solicitudes al mismo backend.
-  async function solicitarAPI(ruta, opciones = {}) {
+  async function solicitarAPI(ruta, opciones = {}, tiempoEspera = 30000) {
     let respuesta
     try {
       respuesta = await fetch(`${API_URL}${ruta}`, {
         ...opciones,
         credentials: 'include',
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(tiempoEspera),
       })
     } catch (err) {
       apiConectada.value = false
@@ -385,6 +385,26 @@ export function useSocialTox() {
       estadoMod: mod.estado,
     })
     return resultado
+  }
+
+  async function consultarChatGuardian(mensaje, contexto = null) {
+    const respuesta = await solicitarAPI('/guardian/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mensaje,
+        contexto,
+      }),
+    }, 90000)
+
+    if (
+      typeof respuesta.en_alcance !== 'boolean' ||
+      typeof respuesta.respuesta !== 'string'
+    ) {
+      throw new Error('La respuesta de Guardian no tiene el formato esperado.')
+    }
+
+    return respuesta
   }
 
   async function analizarTextoActual() {
@@ -651,6 +671,7 @@ export function useSocialTox() {
     verificarFinRestriccion,
     cargarEjemplo,
     consultarModelo,
+    consultarChatGuardian,
     analizarTextoActual,
     limpiarAnalizador,
     cargarEjemploLoteCsv,

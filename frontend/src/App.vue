@@ -2,6 +2,7 @@
 import AppSidebar from './components/AppSidebar.vue'
 import DashboardView from './components/DashboardView.vue'
 import { useSocialTox } from './composables/useSocialTox'
+import GuardianChat from './components/GuardianChat.vue'
 const {
   pestanaActiva,
   apiConectada,
@@ -80,6 +81,7 @@ const {
   verificarFinRestriccion,
   cargarEjemplo,
   consultarModelo,
+  consultarChatGuardian,
   analizarTextoActual,
   limpiarAnalizador,
   cargarEjemploLoteCsv,
@@ -478,6 +480,11 @@ const titulos = {
               </div>
             </div>
           </div>
+
+          <GuardianChat
+            :consultar-chat-guardian="consultarChatGuardian"
+            :resultado-analisis="resultadoAnalisis"
+          />
 
           <!-- COLUMNA DERECHA: CÓMO SE PROCESÓ EL TEXTO -->
           <details class="right-column pipeline-disclosure">
