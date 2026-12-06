@@ -24,7 +24,11 @@ from api.moderation_service import evaluar_moderacion
 from api.estadisticas_store import estadisticas_store
 
 from api.guardian.agent import guardian
-from api.guardian.chat_service import responder_chat_guardian
+from api.guardian.chat_service import (
+    responder_chat_guardian,
+    GeminiChatUnavailable,
+)
+
 from api.guardian.review_store import (
     guardar_revision,
     listar_revisiones_pendientes,
@@ -434,6 +438,12 @@ def consultar_chat_guardian(solicitud: SolicitudChatGuardian):
         )
 
         return resultado
+
+    except GeminiChatUnavailable as error:
+        raise HTTPException(
+            status_code=503,
+            detail=str(error)
+       )
 
     except ValueError as error:
         raise HTTPException(
