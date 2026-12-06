@@ -5,36 +5,34 @@ from api.moderation_store import moderation_store
 # CONFIGURACIÓN DE PENALIZACIONES
 # ==========================================
 
-# Tiempo de restricción según las infracciones confirmadas.
 PENALIZACIONES = {
-    1: 0,   # Primera infracción: advertencia.
-    2: 1,   # Segunda infracción: 1 minuto.
-    3: 5,   # Tercera infracción: 5 minutos.
-    4: 15,  # Cuarta infracción: 15 minutos.
-    5: 30   # Quinta infracción o más: 30 minutos.
+    1: 0,
+    2: 1,
+    3: 5,
+    4: 15,
+    5: 30
 }
 
-# Cantidad de advertencias vulgares necesarias
-# para generar una infracción.
 LIMITE_ADVERTENCIAS_VULGARIDAD = 3
+
 
 # ==========================================
 # PROCESAR INFRACCIÓN
 # ==========================================
 
-def procesar_infraccion(session_id):
-    """
-    Registra una infracción confirmada y determina
-    la consecuencia correspondiente.
-    """
+def procesar_infraccion(session_id, conexion=None):
+    """Registra una infracción y determina su consecuencia."""
 
-    # Comprobar si la sesión tiene una restricción activa.
-    restriccion = moderation_store.obtener_restriccion(session_id)
+    restriccion = moderation_store.obtener_restriccion(
+        session_id,
+        conexion=conexion
+    )
 
     if restriccion is not None:
         return {
             "infracciones": moderation_store.obtener_infracciones(
-                session_id
+                session_id,
+                conexion=conexion
             ),
             "estado": "RESTRINGIDO",
             "fecha_fin": restriccion.isoformat(),
@@ -44,13 +42,14 @@ def procesar_infraccion(session_id):
             )
         }
 
-    # Registrar la nueva infracción confirmada.
-    total = moderation_store.registrar_infraccion(session_id)
+    total = moderation_store.registrar_infraccion(
+        session_id,
+        conexion=conexion
+    )
 
     nivel = min(total, 5)
     minutos = PENALIZACIONES[nivel]
 
-    # Primera infracción: advertencia formal.
     if minutos == 0:
         return {
             "infracciones": total,
@@ -63,7 +62,8 @@ def procesar_infraccion(session_id):
 
     fecha_fin = moderation_store.aplicar_restriccion(
         session_id,
-        minutos
+        minutos,
+        conexion=conexion
     )
 
     return {
@@ -74,25 +74,20 @@ def procesar_infraccion(session_id):
         "mensaje": f"Has sido restringido durante {minutos} minutos."
     }
 
+
 # ==========================================
 # EVALUAR MODERACIÓN
 # ==========================================
 
-def evaluar_moderacion(session_id, resultado_modelo):
+def evaluar_moderacion(
+    session_id,
+    resultado_modelo,
+    confirmacion_humana=False,
+    conexion=None
+):
     """
-    Evalúa la predicción del modelo y determina
-    si corresponde permitir, advertir o sancionar.
-
-    Políticas:
-
-    NO:
-        Comentario permitido.
-
-    NOE:
-        Tres advertencias generan una infracción.
-
-    OFG / OFP:
-        Generan una infracción directamente.
+    Evalúa la predicción y determina si corresponde
+    permitir, advertir o sancionar.
     """
 
     categoria = resultado_modelo["categoria_predicha"]
@@ -102,42 +97,32 @@ def evaluar_moderacion(session_id, resultado_modelo):
     confianza = probabilidades[categoria]
 
     infracciones = moderation_store.obtener_infracciones(
-        session_id
+        session_id,
+        conexion=conexion
     )
 
     advertencias = moderation_store.obtener_advertencias_vulgaridad(
-        session_id
+        session_id,
+        conexion=conexion
     )
+
+    UMBRAL_SANCION_OFENSIVA = 0.50
 
     # ==========================================
     # OFENSIVO HACIA PERSONA O GRUPO
     # ==========================================
 
-    # Probabilidad mínima para aplicar una sanción.
-    UMBRAL_SANCION_OFENSIVA = 0.50
-
-    # Comprobar si existe una infracción con suficiente confianza.
-    # if categoria in ("OFP", "OFG"):
-
-    #     # Registrar infracción directamente.
-    #     sancion = procesar_infraccion(session_id)
-
-    #     return {
-    #         **sancion,
-    #         "categoria_predicha": categoria,
-    #         "confianza": confianza,
-    #         "margen": margen,
-    #         "tipo_infraccion": "DIRECTA",
-    #         "advertencias_vulgaridad": advertencias
-    #     }
-
-
     if categoria in ("OFP", "OFG"):
-        # Aplicar sanción solo si la probabilidad es >= 50%.
-        if confianza >= UMBRAL_SANCION_OFENSIVA:
 
-            # Registrar infracción directamente.
-            sancion = procesar_infraccion(session_id)
+        if (
+            confianza >= UMBRAL_SANCION_OFENSIVA
+            or confirmacion_humana
+        ):
+
+            sancion = procesar_infraccion(
+                session_id,
+                conexion=conexion
+            )
 
             return {
                 **sancion,
@@ -148,7 +133,6 @@ def evaluar_moderacion(session_id, resultado_modelo):
                 "advertencias_vulgaridad": advertencias
             }
 
-        # Si la probabilidad es menor al 50%, no sancionar.
         return {
             "estado": "SIN_SANCION",
             "infracciones": infracciones,
@@ -167,27 +151,27 @@ def evaluar_moderacion(session_id, resultado_modelo):
     # ==========================================
     # VULGAR U OBSCENO
     # ==========================================
-    
-    # Lenguaje obsceno no necesariamente ofensivo.
+
     if categoria == "NOE":
 
-        # Registrar una nueva advertencia.
         total_advertencias = (
             moderation_store.registrar_advertencia_vulgaridad(
-                session_id
+                session_id,
+                conexion=conexion
             )
         )
 
-        # Comprobar si alcanzó el límite.
         if total_advertencias >= LIMITE_ADVERTENCIAS_VULGARIDAD:
 
-            # Reiniciar el contador de vulgaridad.
             moderation_store.reiniciar_advertencias_vulgaridad(
-                session_id
+                session_id,
+                conexion=conexion
             )
 
-            # Convertir las tres advertencias en una infracción.
-            sancion = procesar_infraccion(session_id)
+            sancion = procesar_infraccion(
+                session_id,
+                conexion=conexion
+            )
 
             return {
                 **sancion,
@@ -203,7 +187,6 @@ def evaluar_moderacion(session_id, resultado_modelo):
                 )
             }
 
-        # Todavía no alcanza el límite.
         return {
             "estado": "ADVERTENCIA_VULGAR",
             "infracciones": infracciones,
