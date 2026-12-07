@@ -256,9 +256,21 @@ def analizar(
     # ANALIZAR COMENTARIO MEDIANTE SOCIALTOX
     # ==========================================
 
-    resultado_modelo = analizar_comentario(
-        comentario
-    )
+    try:
+        resultado_modelo = analizar_comentario(
+            comentario
+        )
+
+    except Exception as error:
+        print(f"Error en el servicio de predicción: {error}")
+
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "El servicio de predicción no está disponible "
+                "en este momento. Inténtalo nuevamente más tarde."
+            )
+        ) from error
 
     # ==========================================
     # EVALUAR PREDICCIÓN MEDIANTE GUARDIAN
