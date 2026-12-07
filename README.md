@@ -1,147 +1,283 @@
-# SocialTOX 
-SocialTOX
+# SocialTOX Guardian
 
-Sistema de detección y clasificación de comentarios ofensivos mediante técnicas de Procesamiento de Lenguaje Natural (PLN) y modelos de Machine Learning.
+**Extensión inteligente para la moderación de comentarios ofensivos mediante agentes de inteligencia artificial, revisión humana y análisis complementario con Gemini.**
 
-Descripción del proyecto
+## 1. Descripción del proyecto
 
-SocialTOX es un sistema diseñado para analizar comentarios de texto e identificar distintos niveles de lenguaje ofensivo. Su objetivo es apoyar la moderación de contenido en plataformas digitales mediante la clasificación automática de comentarios.
+**SocialTOX Guardian** es una extensión del proyecto académico [SocialTOX](https://github.com/keilacabrera/SocialTOX), un sistema de detección y clasificación de comentarios ofensivos que utiliza técnicas de Procesamiento de Lenguaje Natural (PLN) y modelos de Machine Learning.
 
-El sistema utiliza técnicas de procesamiento de texto y modelos de aprendizaje automático para identificar cuatro categorías:
+Guardian incorpora un agente inteligente que participa en el flujo de moderación, evalúa los resultados de clasificación y determina cuándo un comentario puede continuar por el proceso habitual o necesita intervención humana.
 
-NO: Comentario no ofensivo.
+Cuando una predicción presenta niveles insuficientes de confianza o margen de decisión, Guardian deriva el caso a una instancia de revisión humana. Además, integra Gemini como herramienta de análisis complementario para proporcionar información contextual al administrador.
 
-NOE: Lenguaje vulgar u obsceno no ofensivo.
+La decisión final de moderación permanece bajo la responsabilidad del administrador. Gemini no sustituye al modelo de clasificación, no aplica sanciones ni resuelve automáticamente las revisiones humanas.
 
-OFG: Lenguaje ofensivo dirigido a un grupo.
+## 2. Objetivos
 
-OFP: Lenguaje ofensivo dirigido a una persona.
+- Integrar un agente inteligente al sistema de moderación SocialTOX.
+- Evaluar las predicciones del modelo de clasificación y detectar casos que requieren revisión humana.
+- Gestionar las revisiones pendientes y conservar su historial.
+- Incorporar un análisis complementario mediante Gemini.
+- Mantener la intervención humana como instancia de decisión final.
+- Garantizar la persistencia de las revisiones y sus resultados.
 
-A partir de la categoría predicha, el sistema puede recomendar una acción de moderación.
+## 3. Sistema de clasificación SocialTOX
 
-Objetivos
+El sistema base utiliza un modelo de Machine Learning para clasificar los comentarios en cuatro categorías:
 
-Analizar comentarios escritos en lenguaje natural.
+| Categoría | Descripción |
+|---|---|
+| `NO` | Comentario no ofensivo. |
+| `NOE` | Lenguaje vulgar u obsceno no ofensivo. |
+| `OFG` | Lenguaje ofensivo dirigido a un grupo. |
+| `OFP` | Lenguaje ofensivo dirigido a una persona. |
 
-Aplicar técnicas de Procesamiento de Lenguaje Natural.
+### Modelo seleccionado
 
-Entrenar y comparar modelos de clasificación.
+Durante el desarrollo de SocialTOX se entrenaron y compararon dos modelos de clasificación:
 
-Identificar el nivel y tipo de contenido ofensivo.
+| Modelo | Accuracy | F1 Macro |
+|---|---:|---:|
+| Regresión Logística | 83.93 % | 64.57 % |
+| XGBoost | 83.08 % | 54.81 % |
 
-Proporcionar recomendaciones para apoyar la moderación de comentarios.
+Se seleccionó la **Regresión Logística** como modelo principal debido a su mejor resultado en F1 Macro, métrica que permite evaluar el rendimiento considerando las distintas clases.
 
-Tecnologías utilizadas
+## 4. Características de SocialTOX Guardian
 
-Python: Desarrollo del sistema.
+### 4.1. Evaluación de predicciones
 
-Pandas y NumPy: Manipulación y procesamiento de datos.
+Guardian recibe los resultados generados por el modelo de SocialTOX y evalúa su nivel de confianza y margen de decisión.
 
-Scikit-learn: Construcción de pipelines y entrenamiento de modelos.
+A partir de esta evaluación puede determinar dos tipos de comportamiento:
 
-TF-IDF: Representación numérica de los comentarios.
+- `MODERACION_NORMAL`: la predicción presenta condiciones suficientes para continuar con el flujo habitual.
+- `REVISION_HUMANA`: la predicción requiere intervención del administrador debido a una confianza insuficiente, un margen reducido u otras condiciones de incertidumbre.
 
-XGBoost: Entrenamiento de un modelo de clasificación.
+Guardian contempla las cuatro categorías del sistema de clasificación: `NO`, `NOE`, `OFG` y `OFP`.
 
-FastAPI: Desarrollo de la API.
+### 4.2. Gestión de revisiones humanas
 
-Uvicorn: Servidor para ejecutar la API.
+Cuando un comentario requiere revisión, Guardian registra el caso y conserva información relevante para su evaluación:
 
-Vue.js: Desarrollo de la interfaz web.
+- Comentario original.
+- Categoría predicha.
+- Probabilidades de clasificación.
+- Nivel de confianza.
+- Margen de decisión.
+- Motivo de derivación.
+- Estado de la revisión.
+- Categoría final y observaciones del administrador.
 
-Modelos de Machine Learning
+El administrador puede consultar las revisiones pendientes y resolverlas mediante la interfaz de la aplicación.
 
-Se entrenaron y compararon dos modelos:
+La gestión de revisiones incorpora mecanismos de reserva y resolución para evitar que una misma revisión sea procesada simultáneamente por más de una operación.
 
-Modelo
+### 4.3. Análisis complementario con Gemini
 
-Accuracy
+Guardian integra Gemini como herramienta de apoyo para el administrador.
 
-F1 Macro
+Cuando se registra una revisión humana, el sistema puede solicitar un análisis complementario en segundo plano. Este análisis proporciona:
 
-Regresión Logística
+- Interpretación del comentario.
+- Indicios ofensivos identificados.
+- Posibles elementos de ambigüedad contextual.
+- Categoría sugerida.
+- Justificación del análisis.
+- Indicación sobre la necesidad de contexto adicional.
 
-83.93%
+El resultado se almacena junto con la revisión y puede consultarse desde el panel de administración.
 
-64.57%
+**Importante:** Gemini no reemplaza la clasificación de SocialTOX ni toma decisiones de moderación. Su función es aportar información adicional para facilitar la evaluación humana.
 
-XGBoost
+### 4.4. Persistencia de información
 
-83.08%
+Las revisiones humanas y sus análisis complementarios se almacenan en una base de datos SQLite.
 
-54.81%
+Esto permite conservar la información entre ejecuciones del backend y recuperar los casos registrados sin depender exclusivamente de estructuras temporales en memoria.
 
-La Regresión Logística obtuvo el mejor resultado en F1 Macro, por lo que se seleccionó como modelo principal para la integración del sistema. XGBoost se mantiene como modelo de comparación.
+## 5. Arquitectura del sistema
 
-Arquitectura del proyecto
+SocialTOX Guardian se integra en la arquitectura existente de SocialTOX mediante los siguientes componentes:
 
-El sistema está organizado en los siguientes componentes:
+| Componente | Responsabilidad |
+|---|---|
+| Frontend (Vue.js) | Interfaz de usuario y panel de revisiones humanas. |
+| Backend (FastAPI) | API, coordinación del flujo de moderación e integración de Guardian. |
+| Modelo de Machine Learning | Clasificación automática de comentarios. |
+| SocialTOX Guardian | Evaluación de predicciones y derivación a revisión humana. |
+| Gemini | Análisis complementario de comentarios que requieren revisión. |
+| SQLite | Persistencia de revisiones y análisis complementarios. |
 
-Data: Almacenamiento de los datos utilizados.
+### Flujo general de funcionamiento
 
-Notebooks: Exploración de datos, experimentos y entrenamiento.
+1. El usuario introduce un comentario en la interfaz.
+2. El backend recibe el comentario y solicita su clasificación.
+3. El modelo SocialTOX devuelve la categoría predicha y sus probabilidades.
+4. Guardian evalúa la predicción.
+5. Si las condiciones lo permiten, continúa el proceso habitual de moderación.
+6. Si existe incertidumbre, se registra una revisión humana.
+7. Gemini realiza un análisis complementario en segundo plano.
+8. El administrador consulta la información y establece la decisión final.
 
-Models: Modelos entrenados y guardados.
+## 6. Tecnologías utilizadas
 
-Resultados: Métricas y resultados de evaluación.
+| Tecnología | Aplicación |
+|---|---|
+| Python | Desarrollo del backend y del agente. |
+| FastAPI | Construcción de la API. |
+| Uvicorn | Servidor ASGI para ejecutar el backend. |
+| Vue.js | Desarrollo de la interfaz web. |
+| SQLite | Almacenamiento persistente de revisiones. |
+| Google Gemini API | Análisis complementario mediante IA generativa. |
+| Scikit-learn | Entrenamiento y evaluación de modelos. |
+| Pandas y NumPy | Manipulación y procesamiento de datos. |
+| TF-IDF | Representación numérica de comentarios. |
+| XGBoost | Modelo utilizado en los experimentos comparativos. |
 
-API: Servicio backend para recibir comentarios y devolver predicciones.
+## 7. Estructura del proyecto
 
-Frontend: Interfaz de usuario para interactuar con el sistema.
-
-Src: Código fuente y funciones auxiliares.
-
-Estructura del proyecto
-
-SocialTOX/
+```text
+SocialTOX-Guardian/
 │
 ├── api/
+│   ├── guardian/
+│   │   ├── agent.py
+│   │   ├── gemini_service.py
+│   │   ├── gemini_task.py
+│   │   └── review_store.py
+│   │
+│   ├── main.py
+│   ├── moderation_service.py
+│   └── ...
+│
 ├── data/
 │   ├── raw/
 │   └── processed/
 │
 ├── frontend/
+│   └── src/
+│
 ├── models/
 ├── notebooks/
 ├── resultados/
 ├── src/
 │
 ├── requirements.txt
-├── README.md
-└── CONTRIBUCIONES.md
+├── .env.example
+├── .gitignore
+├── CONTRIBUCIONES.md
+└── README.md
+```
 
-Funcionamiento general
+*La estructura representa los componentes principales; pueden existir otros módulos y archivos auxiliares.*
 
-El usuario introduce un comentario.
+## 8. Instalación y configuración
 
-El sistema recibe el texto mediante la interfaz.
+### Requisitos previos
 
-La API envía el comentario al pipeline de procesamiento.
+- Python 3.13 o superior, compatible con las dependencias del proyecto.
+- Node.js y npm.
+- Git.
 
-El modelo de Regresión Logística realiza la predicción.
+### 8.1. Clonar el repositorio
 
-El sistema devuelve la categoría, las probabilidades y la acción de moderación recomendada.
+```bash
+git clone https://github.com/keilacabrera/SocialTOX-Guardian.git
+cd SocialTOX-Guardian
+```
 
-Instalación
+### 8.2. Crear y activar el entorno virtual
 
-Clonar o descargar el repositorio y acceder a la carpeta del proyecto.
+En Windows:
 
-Crear un entorno virtual:
-
+```bash
 python -m venv venv
-
-Activar el entorno virtual en Windows:
-
 venv\Scripts\activate
+```
 
-Instalar las dependencias:
+En Linux o macOS:
 
+```bash
+python -m venv venv
+source venv/bin/activate
+```
+
+### 8.3. Instalar dependencias del backend
+
+```bash
 pip install -r requirements.txt
+```
 
-Estado del proyecto
+### 8.4. Configurar variables de entorno
 
-Proyecto académico en desarrollo. Se encuentra implementada la exploración de datos, el entrenamiento y evaluación de dos modelos, la exportación de modelos y el desarrollo de la API e interfaz de usuario.
+Crear un archivo `.env` en la raíz del proyecto y configurar las variables necesarias:
 
-Autores
+```env
+GEMINI_API_KEY=tu_clave_de_api
+GEMINI_MODEL=gemini-3.8-flash
+SOCIALTOX_SESSION_SECRET=tu_clave_de_sesion
+```
 
-Proyecto académico SocialTOX.
+La clave de Gemini se utiliza para habilitar el análisis complementario. No se debe publicar el archivo `.env` ni compartir sus credenciales.
+
+### 8.5. Instalar dependencias del frontend
+
+```bash
+cd frontend
+npm install
+```
+
+## 9. Ejecución del sistema
+
+Se deben iniciar el backend y el frontend en terminales independientes.
+
+### Backend
+
+Desde la raíz del proyecto, con el entorno virtual activado:
+
+```bash
+python -m uvicorn api.main:app --reload
+```
+
+La API estará disponible en:
+
+```text
+http://127.0.0.1:8000
+```
+
+La documentación interactiva de los endpoints estará disponible en:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+### Frontend
+
+Desde la carpeta `frontend`:
+
+```bash
+npm run dev
+```
+
+La dirección local de acceso será la indicada por Vite en la terminal, normalmente:
+
+```text
+http://localhost:5173
+```
+
+## 10. Estado del proyecto
+
+SocialTOX Guardian cuenta con la integración del agente de moderación, evaluación de predicciones, gestión de revisiones humanas, almacenamiento persistente mediante SQLite y análisis complementario con Gemini.
+
+Se han realizado pruebas funcionales de los distintos componentes, incluyendo la validación de respuestas de Gemini, la persistencia de los análisis, la recuperación de revisiones y la conservación de la decisión final bajo responsabilidad humana.
+
+El proyecto tiene carácter académico y constituye una evolución del sistema SocialTOX original.
+
+## 11. Autores y contribuciones
+
+**Proyecto base:** SocialTOX.
+
+**Extensión:** SocialTOX Guardian.
+
+El repositorio documenta la evolución del sistema base y la incorporación del agente inteligente, su integración con el backend, la gestión de revisiones humanas, la persistencia de información y el análisis complementario mediante Gemini.
