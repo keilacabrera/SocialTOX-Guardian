@@ -43,14 +43,15 @@ def obtener_cliente():
 # REINTENTOS PARA ERRORES TEMPORALES
 # ==========================================
 
+
 def generar_con_reintentos(cliente, prompt):
     """
     Ejecuta una solicitud a Gemini con reintentos
     ante errores temporales del servicio.
     """
 
-    max_intentos = 4
-    esperas = [2, 4, 8]
+    max_intentos = 5
+    esperas = [2, 4, 8, 16]
 
     errores_reintentables = {
         429,
@@ -88,6 +89,10 @@ def generar_con_reintentos(cliente, prompt):
             if error.code not in errores_reintentables:
                 raise
 
+            # Evita intentar acceder a una espera inexistente.
+            if intento == max_intentos - 1:
+                raise
+
             espera = esperas[intento]
 
             print(
@@ -97,6 +102,7 @@ def generar_con_reintentos(cliente, prompt):
             )
 
             time.sleep(espera)
+
 
 def validar_analisis_gemini(resultado):
     """
