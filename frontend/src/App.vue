@@ -206,7 +206,7 @@ const titulos = {
         </div>
       </section>
 
-      <div class="session-status-note" role="status">
+      <!-- <div class="session-status-note" role="status">
         <p>
           Infracciones acumuladas:
           <strong>{{ infraccionesSesion }}</strong>
@@ -216,8 +216,8 @@ const titulos = {
           Advertencias NOE:
           <strong>{{ advertenciasVulgaridad }}/3</strong>
         </p>
-      </div>
-      <section v-if="bloqueado" class="aviso-restriccion" role="alert" aria-live="polite">
+      </div> -->
+      <!-- <section v-if="bloqueado" class="aviso-restriccion" role="alert" aria-live="polite">
         <div class="restriccion-cabecera">
           <strong>Restricción activa</strong>
           <span class="restriccion-etiqueta">RESTRINGIDO</span>
@@ -248,7 +248,7 @@ const titulos = {
         >
           {{ comprobandoVencimiento ? 'Verificando...' : 'Verificar estado con servidor' }}
         </button>
-      </section>
+      </section> -->
 
       <!-- ==================================================================== -->
       <!-- PESTAÑA 1: ANALIZAR (DISEÑO 2 COLUMNAS · IMÁGENES 1, 2 Y 3 PREVIAS)  -->
@@ -343,6 +343,51 @@ const titulos = {
                 </div>
               </div>
 
+              <div class="session-status-note" role="status">
+                <p>
+                  Infracciones acumuladas:
+                  <strong>{{ infraccionesSesion }}</strong>
+                </p>
+
+                <p>
+                  Advertencias NOE:
+                  <strong>{{ advertenciasVulgaridad }}/3</strong>
+                </p>
+              </div>
+
+              <section v-if="bloqueado" class="aviso-restriccion" role="alert" aria-live="polite">
+                <div class="restriccion-cabecera">
+                  <strong>Restricción activa</strong>
+                  <span class="restriccion-etiqueta">RESTRINGIDO</span>
+                </div>
+                <p>{{ restriccionActiva.mensaje }}</p>
+                <!-- <p>
+                  Infracciones acumuladas: <strong>{{ infraccionesSesion }}</strong>
+                </p>
+                <p>
+                  Advertencias NOE:
+                  <strong>{{ advertenciasVulgaridad }}/3</strong>
+                </p> -->
+                <div class="restriccion-tiempo">{{ tiempoFormateado }}</div>
+                <div class="restriccion-barra-fondo">
+                  <div class="restriccion-barra" :style="{ width: `${progresoRestriccion}%` }"></div>
+                </div>
+                <p v-if="segundosRestantes > 0">
+                  El análisis individual y por lotes está bloqueado hasta finalizar la restricción.
+                </p>
+                <p v-else>
+                  El tiempo terminó. Se necesita confirmar con FastAPI que la sesión está habilitada.
+                </p>
+                <button
+                  v-if="segundosRestantes === 0"
+                  class="btn-comprobar"
+                  :disabled="comprobandoVencimiento"
+                  @click="verificarFinRestriccion"
+                >
+                  {{ comprobandoVencimiento ? 'Verificando...' : 'Verificar estado con servidor' }}
+                </button>
+              </section>
+
               <div
                 v-if="resultadoAnalisis?.moderacion"
                 class="moderation-notice"
@@ -362,13 +407,13 @@ const titulos = {
                   No se registró una nueva infracción. Clasificar como ofensivo no implica
                   automáticamente una sanción.
                 </p> -->
-                <span>Infracciones acumuladas: {{ resultadoAnalisis.moderacion.infracciones }}</span
+                <!-- <span>Infracciones acumuladas: {{ resultadoAnalisis.moderacion.infracciones }}</span
                   
                   >
                 <p>
                   Advertencias NOE de la sesión:
                   <strong>{{ advertenciasVulgaridad }}/3</strong>
-                </p>
+                </p> -->
               </div>
 
               <div v-if="errorAnalisis" class="error-banner">
@@ -454,7 +499,7 @@ const titulos = {
               </div>
 
               <!-- DECISIÓN DE MODERACIÓN (Si la API devuelve estado) -->
-              <div v-if="resultadoAnalisis.moderacion" class="moderation-decision-box">
+              <!-- <div v-if="resultadoAnalisis.moderacion" class="moderation-decision-box">
                 <div class="decision-header">
                   <span
                     class="decision-badge"
@@ -477,7 +522,7 @@ const titulos = {
                   <strong>Infracciones acumuladas:</strong>
                   {{ resultadoAnalisis.moderacion.infracciones }}
                 </div>
-              </div>
+              </div> -->
             </div>
           </div>
 
