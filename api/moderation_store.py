@@ -41,6 +41,27 @@ def inicializar_base_datos():
     finally:
         conexion.close()
 
+def reiniciar_estado_moderacion():
+    """
+    Reinicia los contadores y restricciones al iniciar
+    una nueva ejecución del backend.
+    """
+
+    conexion = obtener_conexion()
+
+    try:
+        conexion.execute("""
+            UPDATE estado_moderacion
+            SET
+                infracciones = 0,
+                advertencias_vulgaridad = 0,
+                restriccion_hasta = NULL
+        """)
+
+        conexion.commit()
+
+    finally:
+        conexion.close()
 
 # ==========================================
 # ALMACENAMIENTO DE MODERACIÓN

@@ -6,6 +6,8 @@ from pathlib import Path
 from time import perf_counter
 from typing import Literal
 from datetime import datetime, timezone
+from contextlib import asynccontextmanager
+# from fastapi import FastAPI
 
 # from fastapi import FastAPI, HTTPException, Request
 from fastapi import (
@@ -19,9 +21,12 @@ from starlette.middleware.sessions import SessionMiddleware
 from pydantic import BaseModel, Field
 
 from src.models.offendes_moderacion import analizar_comentario
-from api.moderation_store import moderation_store
 from api.moderation_service import evaluar_moderacion
 from api.estadisticas_store import estadisticas_store
+from api.moderation_store import (
+    moderation_store,
+    reiniciar_estado_moderacion
+)
 
 from api.guardian.agent import guardian
 from api.guardian.chat_service import (
@@ -55,12 +60,21 @@ RUTA_METRICAS = BASE_DIR / "resultados" / "resultados_modelos.json"
 # CONFIGURACIÓN PRINCIPAL
 # ==========================================
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Gestiona el estado de moderación al iniciar el backend."""
+
+    reiniciar_estado_moderacion()
+    print("Estado de moderación reiniciado correctamente.")
+
+    yield
+
 app = FastAPI(
     title="SocialTOX API",
     description="API para detección y moderación de lenguaje ofensivo",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
-
 
 # ==========================================
 # CONFIGURACIÓN CORS
