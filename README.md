@@ -281,3 +281,5 @@ El proyecto tiene carácter académico y constituye una evolución del sistema S
 **Extensión:** SocialTOX Guardian.
 
 El repositorio documenta la evolución del sistema base y la incorporación del agente inteligente, su integración con el backend, la gestión de revisiones humanas, la persistencia de información y el análisis complementario mediante Gemini.
+
+Para conocer el detalle de los cambios y las contribuciones, consultar [`CONTRIBUCIONES.md`](CONTRIBUCIONES.md).
