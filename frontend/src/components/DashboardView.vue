@@ -239,43 +239,36 @@ function resolverRevision(revisionId) {
           </p>
         </div>
 
-        <div v-if="revision.motivo" class="guardian-reason">
-          <strong>Motivo de revisión:</strong>
+        <div v-if="revision.motivo" class="guardian-gemini">
+          <h4>Motivo de revisión:</h4>
           <p>{{ revision.motivo }}</p>
         </div>
 
-        <div v-if="revision.probabilidades" class="guardian-probabilities">
-          <h4>Probabilidades del modelo</h4>
-
+        <div class="probabilities-list">
+          <!-- <h4>Probabilidades del modelo</h4> -->
           <div
             v-for="categoria in categorias"
             :key="categoria"
-            class="guardian-probability"
+            class="prob-row"
           >
-            <div class="guardian-probability-label">
-              <strong>{{ categoria }}</strong>
-              <span>
-                {{
-                  (Number(revision.probabilidades[categoria] ?? 0) * 100).toFixed(1)
-                }}%
-              </span>
+            
+            <div class="prob-label-group">
+              <span class="category-dot" :class="'dot-' + categoria.toLowerCase()"></span>
+              <span class="prob-name">{{ CATEGORIAS_INFO[categoria]?.nombre || categoria }}</span>
             </div>
-
-            <div class="guardian-probability-track">
+            <div class="prob-bar-container">
               <div
-                class="guardian-probability-fill"
-                :style="{
-                  width:
-                    Number(revision.probabilidades[categoria] ?? 0) * 100 + '%',
-                }"
+                class="prob-bar-fill"
+                :class="'bar-' + categoria.toLowerCase()"
+                :style="{ width: `${revision.probabilidades[categoria] * 100}%` }"
               ></div>
             </div>
+              <span class="prob-value">{{ (revision.probabilidades[categoria] * 100).toFixed(1) }} %</span>
           </div>
         </div>
 
         <div class="guardian-gemini">
           <h4>Análisis de Gemini</h4>
-
           <p>
             <strong>Estado:</strong>
             {{ revision.estado_analisis_gemini || 'No disponible' }}

@@ -361,13 +361,6 @@ const titulos = {
                   <span class="restriccion-etiqueta">RESTRINGIDO</span>
                 </div>
                 <p>{{ restriccionActiva.mensaje }}</p>
-                <!-- <p>
-                  Infracciones acumuladas: <strong>{{ infraccionesSesion }}</strong>
-                </p>
-                <p>
-                  Advertencias NOE:
-                  <strong>{{ advertenciasVulgaridad }}/3</strong>
-                </p> -->
                 <div class="restriccion-tiempo">{{ tiempoFormateado }}</div>
                 <div class="restriccion-barra-fondo">
                   <div class="restriccion-barra" :style="{ width: `${progresoRestriccion}%` }"></div>
@@ -403,17 +396,6 @@ const titulos = {
                     : resultadoAnalisis.moderacion.estado.replaceAll('_', ' ')
                 }}</strong>
                 <p>{{ resultadoAnalisis.moderacion.mensaje }}</p>
-                <!-- <p v-if="resultadoAnalisis.moderacion.estado === 'SIN_SANCION'">
-                  No se registró una nueva infracción. Clasificar como ofensivo no implica
-                  automáticamente una sanción.
-                </p> -->
-                <!-- <span>Infracciones acumuladas: {{ resultadoAnalisis.moderacion.infracciones }}</span
-                  
-                  >
-                <p>
-                  Advertencias NOE de la sesión:
-                  <strong>{{ advertenciasVulgaridad }}/3</strong>
-                </p> -->
               </div>
 
               <div v-if="errorAnalisis" class="error-banner">
