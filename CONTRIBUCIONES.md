@@ -1,5 +1,4 @@
 # Contribuciones 
-CONTRIBUCIONES
 
 ## Colaboradora: Ana Belia Terrazas
 
